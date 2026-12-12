@@ -27,3 +27,10 @@
 
 8. **Unconfigured `.env` Guard (`LoginScreen.tsx`):**
    - **Decision:** Expose `isFirebaseConfigured` from `src/firebase/config.ts` and show a non-crashing setup banner on `LoginScreen` when `EXPO_PUBLIC_FIREBASE_*` variables are empty, so developers immediately see what to configure after cloning.
+
+9. **100% Attendance Zone With Small Class Counts (`attendanceCalculator.ts`):**
+   - With `permissibleAbsences <= 2`, small class counts at 100% (e.g., `1/1`, `2/2`, `5/5` against a 75% target) evaluate to `0–2` permissible absences and previously showed `WARNING`.
+   - **Decision:** Return `'SAFE'` whenever `attended >= held` and `required < 100`, while keeping `permissibleAbsences` exact and displaying `"At 100% — attend next class to build buffer"` when `permissibleAbsences === 0`.
+
+10. **Paper MD3 Theme Roundness (`src/theme/index.ts`):**
+   - **Decision:** Keep `roundness: 4` (the MD3 default) so React Native Paper's `<Dialog>` (`7 * roundness = 28px`) renders as a proper card dialog instead of an oversized pill/circle, while custom cards specify explicit `borderRadius` values.

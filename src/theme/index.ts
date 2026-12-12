@@ -48,7 +48,7 @@ export const SUBJECT_COLOR_NAMES = [
 
 export const lightTheme: AppTheme = {
   ...MD3LightTheme,
-  roundness: 16,
+  roundness: 4,
   colors: {
     ...MD3LightTheme.colors,
     primary: '#0F766E',
@@ -115,7 +115,7 @@ export const lightTheme: AppTheme = {
 
 export const darkTheme: AppTheme = {
   ...MD3DarkTheme,
-  roundness: 16,
+  roundness: 4,
   colors: {
     ...MD3DarkTheme.colors,
     primary: '#2DD4BF',

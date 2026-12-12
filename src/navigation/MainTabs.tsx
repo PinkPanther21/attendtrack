@@ -1,5 +1,7 @@
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { PlatformPressable } from '@react-navigation/elements';
 import { useTheme } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { MainTabsParamList } from './types';
@@ -14,6 +16,10 @@ const Tab = createBottomTabNavigator<MainTabsParamList>();
 export const MainTabs: React.FC = () => {
   const theme = useTheme<AppTheme>();
 
+  const rippleColor = theme.dark
+    ? 'rgba(45, 212, 191, 0.14)'
+    : 'rgba(15, 118, 110, 0.10)';
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -23,10 +29,21 @@ export const MainTabs: React.FC = () => {
         tabBarStyle: {
           backgroundColor: theme.colors.surface,
           borderTopColor: theme.custom.borderSubtle,
-          minHeight: 62,
-          paddingBottom: 8,
+          minHeight: 68,
+          paddingBottom: 6,
           paddingTop: 6,
         },
+        tabBarItemStyle: styles.tabItem,
+        tabBarButton: (props) => (
+          <PlatformPressable
+            {...props}
+            android_ripple={{
+              color: rippleColor,
+              borderless: false,
+              foreground: true,
+            }}
+          />
+        ),
         tabBarLabelStyle: {
           fontSize: 12,
           fontWeight: '600',
@@ -88,3 +105,11 @@ export const MainTabs: React.FC = () => {
     </Tab.Navigator>
   );
 };
+
+const styles = StyleSheet.create({
+  tabItem: {
+    borderRadius: 14,
+    overflow: 'hidden',
+    marginHorizontal: 4,
+  },
+});

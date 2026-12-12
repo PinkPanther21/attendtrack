@@ -68,6 +68,12 @@ describe('zoneOf', () => {
   it('returns SAFE when permissibleAbsences > 2', () => {
     expect(zoneOf(30, 36, 75)).toBe('SAFE'); // permissible = 4
   });
+
+  it('returns SAFE on 100% attendance with few classes when required < 100', () => {
+    expect(zoneOf(1, 1, 75)).toBe('SAFE');
+    expect(zoneOf(2, 2, 75)).toBe('SAFE');
+    expect(zoneOf(5, 5, 75)).toBe('SAFE');
+  });
 });
 
 describe('record counting rules', () => {

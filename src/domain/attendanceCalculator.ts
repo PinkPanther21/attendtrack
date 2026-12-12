@@ -26,6 +26,7 @@ export const classesRequired = (attended: number, held: number, required: number
 export const zoneOf = (attended: number, held: number, required: number): Zone => {
   if (held === 0) return 'NO_DATA';
   if (percentage(attended, held) < required) return 'DANGER';
+  if (attended >= held && required < 100) return 'SAFE';
   return permissibleAbsences(attended, held, required) <= 2 ? 'WARNING' : 'SAFE';
 };
 
@@ -92,7 +93,7 @@ export const buildSubjectSummary = (
 
 export const formatZoneStatusMessage = (summary: Pick<
   SubjectSummary,
-  'held' | 'zone' | 'permissibleAbsences' | 'classesRequired'
+  'held' | 'attended' | 'zone' | 'permissibleAbsences' | 'classesRequired'
 >, requiredPercentage: number): string => {
   if (summary.held === 0 || summary.zone === 'NO_DATA') {
     return 'No classes recorded yet';
@@ -106,6 +107,9 @@ export const formatZoneStatusMessage = (summary: Pick<
   }
   const n = summary.permissibleAbsences;
   if (n === 0) {
+    if (summary.attended >= summary.held && requiredPercentage < 100) {
+      return 'At 100% — attend next class to build buffer';
+    }
     return `Right on ${requiredPercentage}% — don't miss the next class`;
   }
   return `You can miss ${n} more ${n === 1 ? 'class' : 'classes'}`;

@@ -14,21 +14,40 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export const ensureNotificationChannel = async (): Promise<void> => {
-  if (Platform.OS === 'android') {
+export const ensureNotificationChannel = async (): Promise<boolean> => {
+  if (Platform.OS !== 'android') return false;
+
+  try {
+    const existing = await Notifications.getNotificationChannelAsync(CLASS_REMINDERS_CHANNEL_ID);
+    if (existing) return true;
+  } catch {
+    // Ignore lookup failure and attempt creation
+  }
+
+  try {
     await Notifications.setNotificationChannelAsync(CLASS_REMINDERS_CHANNEL_ID, {
       name: 'Class reminders',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor: '#0F766E',
-      sound: 'default',
     });
+    return true;
+  } catch {
+    try {
+      await Notifications.setNotificationChannelAsync(CLASS_REMINDERS_CHANNEL_ID, {
+        name: 'Class reminders',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+      return true;
+    } catch {
+      // Expo Go on some Android builds rejects setNotificationChannelAsync; schedule without channelId
+      return false;
+    }
   }
 };
 
 export const requestNotificationPermission = async (): Promise<boolean> => {
   if (Platform.OS === 'web') return false;
-  await ensureNotificationChannel();
   const current = await Notifications.getPermissionsAsync();
   if (current.status === 'granted') {
     return true;
@@ -62,6 +81,7 @@ export const cancelAllReminders = async (): Promise<void> => {
 export interface ScheduleResult {
   notificationIds: string[];
   permissionGranted: boolean;
+  schedulingFailed?: boolean;
 }
 
 const parseReminderTime = (timeStr: string): { hour: number; minute: number } | null => {
@@ -107,29 +127,41 @@ export const scheduleSubjectReminders = async (
     return { notificationIds: [], permissionGranted: false };
   }
 
+  const channelReady = await ensureNotificationChannel();
   const scheduledIds: string[] = [];
-  for (const isoDay of subject.classDays) {
-    // Convert ISO weekday (1=Mon..7=Sun) to Expo weekday (1=Sun..7=Sat)
-    const expoWeekday = (isoDay % 7) + 1;
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: 'Class reminder',
-        body: `${subject.name} starts soon. Tap to mark attendance.`,
-        data: { subjectId: subject.id, screen: 'Home' },
-        sound: true,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday: expoWeekday,
-        hour: parsedTime.hour,
-        minute: parsedTime.minute,
-        ...(Platform.OS === 'android' ? { channelId: CLASS_REMINDERS_CHANNEL_ID } : {}),
-      },
-    });
-    scheduledIds.push(id);
-  }
 
-  return { notificationIds: scheduledIds, permissionGranted: true };
+  try {
+    for (const isoDay of subject.classDays) {
+      // Convert ISO weekday (1=Mon..7=Sun) to Expo weekday (1=Sun..7=Sat)
+      const expoWeekday = (isoDay % 7) + 1;
+      const id = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Class reminder',
+          body: `${subject.name} starts soon. Tap to mark attendance.`,
+          data: { subjectId: subject.id, screen: 'Home' },
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+          weekday: expoWeekday,
+          hour: parsedTime.hour,
+          minute: parsedTime.minute,
+          ...(channelReady ? { channelId: CLASS_REMINDERS_CHANNEL_ID } : {}),
+        },
+      });
+      scheduledIds.push(id);
+    }
+
+    return { notificationIds: scheduledIds, permissionGranted: true };
+  } catch (err) {
+    console.warn('[reminderService] Failed to schedule reminders:', err);
+    await cancelNotificationIds(scheduledIds);
+    return {
+      notificationIds: [],
+      permissionGranted: true,
+      schedulingFailed: true,
+    };
+  }
 };
 
 export const syncAllReminders = async (
@@ -175,5 +207,39 @@ export const syncAllReminders = async (
     await updateSubjectNotificationIds(uid, subject.id, notificationIds);
   }
 
+  return { permissionGranted: true };
+};
+
+export const getScheduledRemindersCount = async (): Promise<number> => {
+  if (Platform.OS === 'web') return 0;
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  return scheduled.length;
+};
+
+export const scheduleTestNotification = async (): Promise<{
+  permissionGranted: boolean;
+}> => {
+  if (Platform.OS === 'web') {
+    return { permissionGranted: false };
+  }
+  const granted = await requestNotificationPermission();
+  if (!granted) {
+    return { permissionGranted: false };
+  }
+  const channelReady = await ensureNotificationChannel();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Class reminder',
+      body: 'Test notification — tap to open AttendTrack Home.',
+      data: { screen: 'Home' },
+      sound: true,
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 5,
+      repeats: false,
+      ...(channelReady ? { channelId: CLASS_REMINDERS_CHANNEL_ID } : {}),
+    },
+  });
   return { permissionGranted: true };
 };

@@ -198,21 +198,25 @@ export const SubjectEditScreen: React.FC<Props> = ({ navigation, route }) => {
           colorIndex,
         });
 
-        const scheduleResult = await scheduleSubjectReminders(
-          {
-            id: subjectId,
-            name: name.trim(),
-            classDays,
-            reminderTime,
-            notificationIds: existingSubject?.notificationIds ?? [],
-          },
-          settings.remindersEnabled
-        );
-        await updateSubjectNotificationIds(
-          user.uid,
-          subjectId,
-          scheduleResult.notificationIds
-        );
+        try {
+          const scheduleResult = await scheduleSubjectReminders(
+            {
+              id: subjectId,
+              name: name.trim(),
+              classDays,
+              reminderTime,
+              notificationIds: existingSubject?.notificationIds ?? [],
+            },
+            settings.remindersEnabled
+          );
+          await updateSubjectNotificationIds(
+            user.uid,
+            subjectId,
+            scheduleResult.notificationIds
+          );
+        } catch {
+          // Non-fatal: subject changes are saved even if local reminder scheduling fails
+        }
       } else {
         const created = await createSubject(user.uid, {
           name,
@@ -222,16 +226,20 @@ export const SubjectEditScreen: React.FC<Props> = ({ navigation, route }) => {
           colorIndex,
         });
         if (reminderTime) {
-          const scheduleResult = await scheduleSubjectReminders(
-            created,
-            settings.remindersEnabled
-          );
-          if (scheduleResult.notificationIds.length > 0) {
-            await updateSubjectNotificationIds(
-              user.uid,
-              created.id,
-              scheduleResult.notificationIds
+          try {
+            const scheduleResult = await scheduleSubjectReminders(
+              created,
+              settings.remindersEnabled
             );
+            if (scheduleResult.notificationIds.length > 0) {
+              await updateSubjectNotificationIds(
+                user.uid,
+                created.id,
+                scheduleResult.notificationIds
+              );
+            }
+          } catch {
+            // Non-fatal: subject creation succeeded
           }
         }
       }

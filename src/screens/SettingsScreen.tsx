@@ -21,7 +21,11 @@ import { useData } from '../context/DataContext';
 import { useSettings } from '../context/SettingsContext';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { exportAttendanceCsv } from '../services/exportService';
-import { syncAllReminders } from '../services/reminderService';
+import {
+  getScheduledRemindersCount,
+  scheduleTestNotification,
+  syncAllReminders,
+} from '../services/reminderService';
 import { seedSampleData } from '../services/seedService';
 import type { ThemeMode } from '../types';
 import type { AppTheme } from '../theme';
@@ -101,6 +105,26 @@ export const SettingsScreen: React.FC = () => {
       );
     } finally {
       setSeeding(false);
+    }
+  };
+
+  const handleTestNotification = async () => {
+    try {
+      const res = await scheduleTestNotification();
+      if (!res.permissionGranted) {
+        setSnackbarMessage(
+          'Notification permission denied. Enable notifications in your device settings.'
+        );
+        return;
+      }
+      const count = await getScheduledRemindersCount();
+      setSnackbarMessage(
+        `Test notification scheduled in 5s! (${count} total reminders queued)`
+      );
+    } catch (err) {
+      setSnackbarMessage(
+        err instanceof Error ? err.message : 'Could not schedule test notification.'
+      );
     }
   };
 
@@ -325,6 +349,15 @@ export const SettingsScreen: React.FC = () => {
               contentStyle={{ minHeight: 48 }}
             >
               Seed Sample Data
+            </Button>
+            <Button
+              mode="outlined"
+              icon="bell-ring-outline"
+              onPress={handleTestNotification}
+              style={{ marginTop: 10 }}
+              contentStyle={{ minHeight: 48 }}
+            >
+              Test Notification (5s)
             </Button>
           </Surface>
         )}
